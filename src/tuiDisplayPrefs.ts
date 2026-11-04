@@ -1,3 +1,4 @@
+import { normalizeHudLayout } from './hudLayout.js'
 import type { CacheScope, ToolBackground, ScrollGutterMode, PageMarginSetting, PageMarginMode, PageMarginSpec, StatusBarConfig, JobGroupFoldMode } from './adapter/ports/channel-display.js'
 export type { CacheScope, ToolBackground, ScrollGutterMode, PageMarginSetting, PageMarginMode, PageMarginSpec, StatusBarConfig, JobGroupFoldMode } from './adapter/ports/channel-display.js'
 
@@ -57,7 +58,7 @@ const CACHE_SCOPES = new Set<CacheScope>(['request', 'session', 'both'])
 const JOB_GROUP_FOLDS = new Set<JobGroupFoldMode>(['auto', 'always', 'never'])
 const SCROLL_GUTTERS = new Set<ScrollGutterMode>(['timeline', 'scrollbar', 'hidden'])
 
-/** Every status-bar member but the two non-boolean ones; `normalizeStatusBar` copies
+/** Every status-bar member but the non-boolean ones; `normalizeStatusBar` copies
  *  these only when the value is a boolean. Derived from the defaults on
  *  purpose: a boolean member added to `StatusBarConfig`/`DEFAULT_STATUS_BAR`
  *  must not have to be repeated here, or `normalizeStatusBar` would silently
@@ -65,7 +66,7 @@ const SCROLL_GUTTERS = new Set<ScrollGutterMode>(['timeline', 'scrollbar', 'hidd
  *  Exclude and in the filter below: left out of the Exclude the copy loop
  *  stops compiling, left out of the filter the value is overwritten as a
  *  boolean at runtime. */
-type BooleanStatusBarKey = Exclude<keyof StatusBarConfig, 'pluginFieldsOrder' | 'cacheScope'>
+type BooleanStatusBarKey = Exclude<keyof StatusBarConfig, 'pluginFieldsOrder' | 'cacheScope' | 'placement' | 'separator' | 'order' | 'style' | 'powerline' | 'workingCounters'>
 const STATUS_BAR_BOOLEAN_KEYS: readonly BooleanStatusBarKey[] = (
   Object.keys(DEFAULT_STATUS_BAR) as (keyof StatusBarConfig)[]
 ).filter((key): key is BooleanStatusBarKey => key !== 'pluginFieldsOrder' && key !== 'cacheScope')
@@ -213,11 +214,11 @@ export function normalizeStatusBar(value: unknown): StatusBarConfig {
   for (const key of STATUS_BAR_BOOLEAN_KEYS) {
     if (typeof input[key] === 'boolean') normalized[key] = input[key]
   }
-  // A hand-written invalid list stays verbatim so
+  // A hand-written invalid plugin list stays verbatim so
   // the settings screen can show it, and the renderer reads it as `all`.
   normalized.pluginFieldsOrder = normalizePluginFieldsOrder(input.pluginFieldsOrder ?? DEFAULT_STATUS_BAR.pluginFieldsOrder)
   normalized.cacheScope = normalizeCacheScope(input.cacheScope)
-  return normalized
+  return { ...normalized, ...normalizeHudLayout(input) }
 }
 
 /** The three cache buckets a hit rate divides by — the minimal shape shared by
