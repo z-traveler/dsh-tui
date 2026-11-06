@@ -1,5 +1,5 @@
 import { type SessionEvent } from '@deepseek-ai/dsh-session'
-import { toolResultPayload } from '../compat/messages.js'
+import { toolResultPayload, skillInvocationName } from '../compat/messages.js'
 import { t } from '../../i18n.js'
 import type { ChatRow, ToolResultView, ToolViewPresenter } from './types.js'
 import { markChannelReadDirty } from '../../adapter/channel/read-view.js'
@@ -13,8 +13,9 @@ export { ARGS_PREVIEW_LIMIT, LOCAL_OUTPUT_LIMIT, MAX_ROWS, preview, previewInden
 
 /**
  * Fold the oldest rows beyond the transcript window cap: drop each row's
- * full-text fields (assistant/reasoning text, tool args/results) and keep
- * only its preview text, kind, id, and seq. Bounds the TUI's retained text
+ * full-text fields (assistant/reasoning text, tool args/results, a command
+ * result's or a skill body's text) and keep only its preview text, kind, id,
+ * and seq. Bounds the TUI's retained text
  * without touching the session log (the source of truth for /export and
  * loadOlder). Small local/notice/interrupt rows are left intact (they hold
  * terminal-local text the log cannot restore). Restored rows are exempt so
@@ -57,7 +58,7 @@ export function foldRows(
   for (let i = from; i < excess; i++) {
     const row = rows[i]!
     if (row.folded || row.restored) continue
-    if (row.kind !== 'user' && row.kind !== 'assistant' && row.kind !== 'reasoning' && row.kind !== 'tool') continue
+    if (row.kind !== 'user' && row.kind !== 'assistant' && row.kind !== 'reasoning' && row.kind !== 'tool' && row.kind !== 'command' && row.kind !== 'skill') continue
     if (restorable !== undefined && !restorable(row)) continue
     row.folded = true
     folded += 1
@@ -97,11 +98,14 @@ export function foldBack(rows: ChatRow[], events: readonly SessionEvent[], views
   if (folded.length === 0) return 0
   const firstFoldedSeq = folded[0]?.seq ?? 0
   // Single pass over events >= firstFoldedSeq: index tool results by callId,
-  // first matching tool/call by seq, and assistant/message events in order
+  // first matching tool/call by seq, command/done by commandId, skill
+  // user/message by seq, and assistant/message events in order
   // (binary-searched below when monotonic) so restoration is O(events + folded log M)
   // instead of O(folded * events).
   const resultsByCall = new Map<string, SessionEvent<'tool/result'>>()
   const toolCallsBySeq = new Map<number, SessionEvent<'tool/call'>>()
+  const commandDoneById = new Map<string, SessionEvent<'command/done'>>()
+  const skillLoadsBySeq = new Map<number, SessionEvent<'user/message'>>()
   const assistantMessages: SessionEvent<'assistant/message'>[] = []
   let assistantMessagesSorted = true
   let prevAssistantSeq = -Infinity
@@ -112,6 +116,10 @@ export function foldBack(rows: ChatRow[], events: readonly SessionEvent[], views
       resultsByCall.set(event.data.message.source.callId, event)
     } else if (event.type === 'tool/call') {
       if (!toolCallsBySeq.has(event.seq)) toolCallsBySeq.set(event.seq, event)
+    } else if (event.type === 'command/done') {
+      if (!commandDoneById.has(event.data.commandId)) commandDoneById.set(event.data.commandId, event)
+    } else if (event.type === 'user/message' && skillInvocationName(event.data.source) !== undefined) {
+      if (!skillLoadsBySeq.has(event.seq)) skillLoadsBySeq.set(event.seq, event)
     } else if (event.type === 'assistant/message') {
       if (event.seq < prevAssistantSeq) assistantMessagesSorted = false
       prevAssistantSeq = event.seq
@@ -149,6 +157,30 @@ export function foldBack(rows: ChatRow[], events: readonly SessionEvent[], views
       row.tool.resultView = result !== undefined && row.tool.status === 'ok'
         ? views?.result(call.data.name, call.data.arguments, result.data)
         : undefined
+      row.folded = false
+      markChannelReadDirty(row)
+      markChannelReadDirty(rows)
+      restored += 1
+      continue
+    }
+    if (row.kind === 'command' && row.command !== undefined) {
+      // The settled record owns the body: it is found by the same `commandId`
+      // the card was built from (the run record only names it, so the folded
+      // row keeps that metadata and drops just the text).
+      const done = commandDoneById.get(row.command.commandId)
+      if (done === undefined) continue
+      row.text = done.data.text ?? ''
+      row.folded = false
+      markChannelReadDirty(row)
+      markChannelReadDirty(rows)
+      restored += 1
+      continue
+    }
+    if (row.kind === 'skill') {
+      // The injected user/message at the row's own seq carries the saved body.
+      const load = skillLoadsBySeq.get(rowSeq)
+      if (load === undefined) continue
+      restoreRowFromEvent(row, load)
       row.folded = false
       markChannelReadDirty(row)
       markChannelReadDirty(rows)
@@ -195,6 +227,12 @@ export function restoreRowFromEvent(row: ChatRow, event: SessionEvent): void {
     case 'tool': {
       if (event.type !== 'tool/call' || row.tool === undefined) break
       row.tool.argsFull = event.data.arguments
+      break
+    }
+    case 'skill': {
+      if (event.type !== 'user/message') break
+      const body = event.data.content.map(block => block.type === 'text' ? block.text : '').join('').trim()
+      if (body) row.text = body
       break
     }
     default:
