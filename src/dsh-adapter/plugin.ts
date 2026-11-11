@@ -16,6 +16,7 @@ import { attachSessionWorkingActivity } from './channel/session-activity.js'
 import { createChannelOwner } from './channel/owner.js'
 import type { ChannelLaunchOptions } from './channel/state.js'
 import type { ChannelState } from './channel/types.js'
+import { attachTuiSessionsChannel, tuiSessionDerivedNotifier } from './tui-sessions.js'
 import { channelOwnerCurrent } from './channel/owner.js'
 import { createDshSession } from './backend/session.js'
 import { createTuiSettingsService, type DelegateSettings } from './tui-settings.js'
@@ -2007,6 +2008,7 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
     }
   }
   const rawChannel = createChannel(ctx, startupSession, {
+    onSessionDerived: tuiSessionDerivedNotifier(ctx),
     // The namespace this boot actually registered the settings section under
     // (the Config owner's Loader id; custom ids are supported). Chat and the
     // channel's own settings reads look the section up by it.
@@ -2125,6 +2127,8 @@ export async function apply(ctx: Context, runtimeConfig: RuntimeConfig<Config>, 
   // Normalize to the composition root: the Kernel and its Channel driver
   // query the registry through the root context, never through this plugin's
   // child activation context.
+  const detachTuiSessions = attachTuiSessionsChannel(ctx, rawChannel)
+  ctx.effect(() => detachTuiSessions)
   const unregisterTuiChannel = registerTuiChannel(compositionRoot(ctx), rawChannel)
   ctx.effect(() => () => { unregisterTuiChannel() })
   const adapterRuntime = adapterRuntimeFor(ctx)
