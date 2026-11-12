@@ -134,6 +134,7 @@ import { FRAME_PRESETS, PRESET_NAMES } from '../components/activityFrames.js'
 import { btwThreads } from '../components/sidePanel/btw/threads.js'
 import { getBtwContextBudget, getBtwContextTurns } from '../tuiDisplayPrefs.js'
 import { isValidSessionColor, SESSION_COLOR_NAMES } from '../terminal-utils/sessionColors.js'
+import { SubagentInputDock } from '../components/SubagentInputDock.js'
 import { openExternal, openFile, revealInFileManager } from '../utils/openExternal.js'
 import { resolveTargetPath } from '../utils/fileTarget.js'
 import { addWorkspaceDirectory, removeWorkspaceDirectory, showWorkspaceDirectories } from './chat/workspaceFolderCommands.js'
@@ -7716,6 +7717,7 @@ export function Chat({
     )
     : null
 
+  const pinLiveSubagents = channel.subagentInputDock && !promptReplacementOpen && !promptEditorOpen
   return withTitle(
     <Box ref={couponRootRef} flexDirection="column" flexGrow={1} width="100%">
       {/* 分栏布局：geometry 为 null（收起 / 窄屏 / inline / 编辑器展开）
@@ -7842,6 +7844,7 @@ export function Chat({
           onTimeline={setTimeline}
           onOpenSubagent={setSubagentDetailId}
           onOpenSubagentView={openSubagentViewFromCard}
+          pinLiveSubagents={pinLiveSubagents}
           onOpenJobs={openJobsPanel}
           onOpenFile={openFileActions}
           onPreviewFile={openPresentedImage}
@@ -8077,6 +8080,10 @@ export function Chat({
         ) : questionPanelNode !== null ? (
           questionPanelNode
         ) : null}
+        {pinLiveSubagents && (
+          <SubagentInputDock subagents={channel.subagents} activityFrames={channel.activityFrames}
+            onOpen={setSubagentDetailId} onOpenView={agentId => { openAgentView(agentId, { kind: 'chat', returnFocus: 'prompt' }) }} onOpenDashboard={openSubagentDashboard} />
+        )}
         <HudPlacement placement={channel.minimalUi ? 'below' : channel.statusBar?.placement}
           style={channel.minimalUi ? 'native' : channel.statusBar?.style} powerline={channel.statusBar?.powerline} suspended={promptReplacementOpen} statusText={statusEntries.map(entry => entry.text).join(' · ')}>
         <PromptInput
