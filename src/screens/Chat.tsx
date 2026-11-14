@@ -90,6 +90,7 @@ import { PowerlineWorking } from '../powerline/Working.js'
 import { OverlayAbove } from '../components/OverlayAbove.js'
 import { TooltipLayer } from '../components/Tooltip.js'
 import { PromptInput, composerImageRefsForText, type PromptController } from '../components/PromptInput.js'
+import { commandDraftFillOf, type CommandRunResult } from '../components/commandDraftFill.js'
 import { turnUsageParts } from '../components/TurnUsageRow.js'
 import { agentViewStore } from '../components/sidePanel/agentViewStore.js'
 import { subagentFailureRead, subagentFailureScope } from '../components/sidePanel/subagentFailureRead.js'
@@ -3133,9 +3134,9 @@ export function Chat({
     rawInput: string,
     images: readonly ComposerImageRef[] = [],
     render?: { readonly block?: boolean; readonly report?: boolean; readonly onSuccess?: () => void },
-  ): Promise<boolean> => {
+  ): Promise<CommandRunResult> => {
     const originAgentBinding = channel.agentBindingGeneration
-    return channel.runExternalCommandOutcome(name, rawInput, images).then((outcome) => {
+    return channel.runExternalCommandOutcome(name, rawInput, images).then((outcome): CommandRunResult => {
       if (channel.agentBindingGeneration !== originAgentBinding) return false
       if (outcome === undefined) {
         channel.notify(t('command-not-found', { name }), { color: 'error' })
@@ -3167,7 +3168,9 @@ export function Chat({
           channel.notify(cleaned, outcome.kind === 'error' ? { color: 'error' } : undefined)
         }
       }
-      return outcome.consumeDraft
+      // A command-draft mapper settles this line as a draft replacement; the
+      // composer fills it inside its own completion checks.
+      return commandDraftFillOf(outcome)
     }).catch((error: unknown) => {
       if (channel.agentBindingGeneration !== originAgentBinding) return false
       const detail = cleanCommandError(error)
@@ -3488,7 +3491,7 @@ export function Chat({
     rawInput = '',
     images: readonly ComposerImageRef[] = [],
     onTransition?: () => void,
-  ): boolean | Promise<boolean> => {
+  ): boolean | Promise<CommandRunResult> => {
     if (refusedAtStartup(name)) return true
     switch (name) {
       case 'activity': {
