@@ -1179,7 +1179,7 @@ export function AssistantToolUseMessage({
   // add/del line model.
   // The card's own face and content width (cardSurface.tsx): `columns` is
   // already net of its border and horizontal padding.
-  const card = useCardSurface('tool', { toolBackground, status: tool.status })
+  const card = useCardSurface('tool', { toolBackground, toolName: tool.name, status: tool.status })
   const { columns } = card
   // Delivered images: one hangs under its own row, several become the contact
   // strip below the rows — a card never grows one large thumbnail per file.
