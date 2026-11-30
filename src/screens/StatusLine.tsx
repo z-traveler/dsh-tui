@@ -1,7 +1,7 @@
 import React from 'react'
 import type { StatusLinePresentation } from '../components/StatusLinePresentation.js'
 import { hudSeparator, orderHudFields } from '../hudLayout.js'
-import { FAST_MODE_MARK, showFastMode } from '../fastMode.js'
+import { FAST_MODE_MARK, fastModeState } from '../fastMode.js'
 import { Box, Text, useTerminalSize, useTheme } from '../ui.js'
 import type { Color } from '../ink/styles.js'
 import { formatTokens } from '../terminal-utils/format.js'
@@ -519,10 +519,12 @@ const selectionBadge = formatSelectionBadge(channel.selection)
         node: <Text color="warning">{t('status-starting', { backend: channel.backendCapabilities?.backendLabel ?? 'DSH' })}</Text>,
       }
     : undefined
+  // Keep the space with the model: moving and recoloring it can leave a stale terminal cell.
+  const fastState = statusBar.model ? fastModeState(channel) : 'off'
   const builtinLeft: FieldPart[] = [
     ...(startingPart !== undefined ? [startingPart] : []),
     ...(statusBar.model
-      ? [{ key: 'model', id: 'model' as const, flexShrink: 0, ...(modelPicker === undefined ? {} : { onClick: modelPicker.onOpen }), node: <><Text color="inactiveShimmer">{channel.modelDisplay ?? channel.model}</Text>{showFastMode(channel) && <Text color="success">{FAST_MODE_MARK}</Text>}</> }]
+      ? [{ key: 'model', id: 'model' as const, flexShrink: 0, ...(modelPicker === undefined ? {} : { onClick: modelPicker.onOpen }), node: <><Text color="inactiveShimmer">{channel.modelDisplay ?? channel.model}{fastState !== 'off' ? ' ' : ''}</Text>{fastState !== 'off' && <Text color={fastState === 'active' ? 'success' : undefined} dimColor={fastState === 'enabled-inactive'}>{FAST_MODE_MARK.slice(1)}</Text>}</> }]
       : []),
     ...(tpsPart !== undefined ? [tpsPart] : []),
     ...(jobsPart !== undefined ? [jobsPart] : []),

@@ -117,7 +117,7 @@ export interface ChannelUi {
    *  UI renders this instead of `model` when present; attribution and
    *  matching keep using `model`. */
   readonly modelDisplay: string | undefined
-  /** Backend-owned request intent; valid only for this exact displayed route. */
+  /** Backend-owned session intent; applicability applies only to the projected route. */
   readonly fastMode: {
     readonly enabled: boolean
     readonly applicable: boolean

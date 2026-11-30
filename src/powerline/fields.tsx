@@ -8,7 +8,7 @@ import type { PowerlineOptions } from './config.js'
 import { formatPowerlineQuota } from './quota.js'
 import { formatModelIconPrefix } from './modelIcon.js'
 import type { PowerlineGitStatus } from './git.js'
-import { FAST_MODE_MARK, showFastMode } from '../fastMode.js'
+import { FAST_MODE_MARK, fastModeState } from '../fastMode.js'
 import { displayWorkingDirectory } from '../sessions/format.js'
 
 export interface PowerlineField {
@@ -51,14 +51,15 @@ export function buildPowerlineFields(channel: ChannelUi, options: PowerlineOptio
   if (flags.model !== false) {
     const name = channel.modelDisplay ?? channel.model
     const prefix = formatModelIconPrefix(channel.model, options)
-    const fast = showFastMode(channel) ? FAST_MODE_MARK : ''
+    const fastState = fastModeState(channel)
+    const fast = fastState === 'off' ? '' : FAST_MODE_MARK
     const quota = formatPowerlineQuota(channel.rateLimit, channel.sessionRef.backendId)
     const suffix = flags.thinking !== false && channel.reasoningEffort && channel.reasoningEffort !== 'off' ? `:${channel.reasoningEffort}` : ''
     const color = options.modelColors.find(rule => new RegExp(rule.pattern, 'i').test(name))?.color ?? colors.model
     const effort = thinking(suffix, channel.reasoningEffort, colors.thinking)
     const node = <Box flexDirection="row">
       <Text color={color}>{prefix}{name}</Text>
-      {fast !== '' && <Text color="success">{fast}</Text>}
+      {fast !== '' && <Text color={fastState === 'active' ? 'success' : undefined} dimColor={fastState === 'enabled-inactive'}>{fast}</Text>}
       {suffix !== '' && effortClick !== undefined
         ? <Box onClick={event => { event.stopImmediatePropagation(); effortClick() }}>{effort}</Box> : effort}
       {quota !== undefined && <Box flexDirection="row" onClick={event => event.stopImmediatePropagation()}>
