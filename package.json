@@ -68,11 +68,11 @@
     },
     "./input-completions": {
       "types": "./lib/types/input-completions.d.ts",
-      "import": "./lib/types/input-completions.js"
+      "import": "./lib/bundle/input-completions.js"
     },
     "./tui-input": {
       "types": "./lib/types/tui-input.d.ts",
-      "import": "./lib/types/tui-input.js"
+      "import": "./lib/bundle/tui-input.js"
     },
     "./preset-patch": {
       "types": "./lib/types/preset-patch.d.ts",
@@ -96,11 +96,11 @@
     },
     "./cards": {
       "types": "./lib/types/cards.d.ts",
-      "import": "./lib/types/cards.js"
+      "import": "./lib/bundle/cards.js"
     },
     "./cards/dsh": {
       "types": "./lib/types/cards-dsh.d.ts",
-      "import": "./lib/types/cards-dsh.js"
+      "import": "./lib/bundle/cards-dsh.js"
     },
     "./extensions": {
       "types": "./lib/types/extensions.d.ts",

@@ -60,7 +60,8 @@ const [
   { Config },
   { createDshTranslator, dshEmits },
   { Context },
-  { Session, appendPluginRecord, pluginRecordOf },
+  { createSession },
+  { appendPluginRecord, pluginRecordOf },
   { TuiRendererRuntime, getHostRenderers },
   { mountAdmitted, mountAdmissionHost, testManifest },
   { anchoredRow, prependHistoryRows, projectHistorySlice, restoreFoldedRows },
@@ -79,7 +80,8 @@ const [
   import('../../src/dsh-adapter/index.js'),
   import('../../src/dsh-adapter/backend/translate.js'),
   import('@deepseek-ai/cordis'),
-  import('@deepseek-ai/dsh-session'),
+  import('../lib/dsh-runtime.mjs'),
+  import('@deepseek-ai/dsh-session-store'),
   import('../../src/dsh-adapter/renderers.js'),
   import('../lib/plugin-test-utils.js'),
   import('../../src/channel/history-restore.js'),
@@ -233,7 +235,7 @@ const hostContext = {
 
 // ── 1. 官方 Session 记录 → 真实翻译器 ──────────────────────────────────────
 const translatorDeps = { tools: () => undefined, scope: () => ({}), attachments: () => undefined }
-const liveSession: DshSession = Session.create('card-flow-live')
+const liveSession: DshSession = createSession('card-flow-live' as never)
 const v1 = cardRecord({ title: '报告 v1', summary: '第一版' })
 const seq1 = appendPluginRecord(liveSession, TUI_CARD_RECORD_TYPE, v1)
 const v2 = cardRecord({ title: '报告 v2', summary: '第二版' })
@@ -596,7 +598,7 @@ const replayEvents = (session: DshSession): AgentEvent[] => createDshTranslator(
       && cardRows(replayChannel)[0]!.card?.view?.title === '报告 v2',
     JSON.stringify(cardRows(replayChannel).map(row => [row.card?.type, row.card?.view?.title])))
   // 分叉：新 Session 以旧日志为种子，之后追加第三次更新。
-  const forked = Session.create('card-flow-fork', liveSession.snapshotEvents())
+  const forked = createSession('card-flow-fork' as never, liveSession.snapshotEvents())
   const forkSeq = appendPluginRecord(forked, TUI_CARD_RECORD_TYPE, cardRecord({ title: '报告 v3' }))
   const forkChannel = open(fakeSession('card-flow-fork'), { history: replayEvents(forked) })
   check('恢复：分叉会话重放取最新快照（原身份一张卡、标题为分叉后的更新）',

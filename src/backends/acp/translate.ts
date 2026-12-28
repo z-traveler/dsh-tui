@@ -75,6 +75,10 @@ export function acpEmits(type: AgentEventType): boolean {
     case 'request.header':
     case 'agent.message':
     case 'rate-limit':
+    case 'card.upsert':
+    case 'command.result':
+    case 'context.notice':
+    case 'skill.invocation':
     case 'custom':
       return false
     default: {

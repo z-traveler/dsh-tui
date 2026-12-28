@@ -38,17 +38,21 @@ const outDir = join(repoRoot, 'lib', 'bundle')
 const requireFromRoot = createRequire(import.meta.url)
 
 const ENTRY_POINTS = [
-  // 15 JS package.json exports
+  // 19 JS package.json exports (15 upstream + 4 downstream)
   'src/index.ts',
   'src/working-activity.ts',
   'src/oauth.ts',
   'src/workspaces.ts',
   'src/command-trees.ts',
+  'src/input-completions.ts',
+  'src/tui-input.ts',
   'src/preset-patch.ts',
   'src/dsh-adapter/model-selection-settings.ts',
   'src/settings-sections.ts',
   'src/scenes.ts',
   'src/panels.ts',
+  'src/cards.ts',
+  'src/cards-dsh.ts',
   'src/extensions.ts',
   'src/plugin-host.ts',
   'src/api.ts',

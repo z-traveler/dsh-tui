@@ -17,6 +17,14 @@ function hasCardRecordWriter(value: unknown): value is CardRecordWriter {
     && 'appendPluginRecord' in value && typeof value.appendPluginRecord === 'function'
 }
 
+// 0.2.2 exports `appendPluginRecord` from `dsh-session`; 0.2.3+ / 0.4.x moved it to `dsh-session-store`.
+const recordWriter: CardRecordWriter | undefined = hasCardRecordWriter(sessionApi)
+  ? sessionApi
+  : await import('@deepseek-ai/dsh-session-store').then(
+    mod => (hasCardRecordWriter(mod) ? mod : undefined),
+    () => undefined,
+  )
+
 /** Append one validated, complete Custom Card snapshot to a Session.
  *
  * Downstream-only exception: upstream explicitly prohibits callers outside its
@@ -27,6 +35,6 @@ function hasCardRecordWriter(value: unknown): value is CardRecordWriter {
 export function appendTuiCard(session: Session, record: TuiCardRecord) {
   const validated = asTuiCardRecord(record)
   if (validated === undefined) throw new TypeError('invalid Custom Card record')
-  if (!hasCardRecordWriter(sessionApi)) throw new Error('Custom Cards require a DSH host with plugin-record support')
-  return sessionApi.appendPluginRecord(session, TUI_CARD_RECORD_TYPE, validated)
+  if (recordWriter === undefined) throw new Error('Custom Cards require a DSH host with plugin-record support')
+  return recordWriter.appendPluginRecord(session, TUI_CARD_RECORD_TYPE, validated)
 }

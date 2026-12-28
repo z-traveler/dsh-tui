@@ -1,3 +1,4 @@
+import '../lib/fake-home.mjs'
 import React from 'react'
 import { Box, Text, ThemeProvider, useInput, useTerminalSize } from '../../src/ui.js'
 import { TerminalSizeContext } from '../../src/ink/components/TerminalSizeContext.js'

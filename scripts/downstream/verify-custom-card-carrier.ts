@@ -3,14 +3,13 @@ import '../lib/fake-home.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
-  Session,
   SessionId,
   SessionLogOffset,
   SessionSeq,
-  appendPluginRecord,
   buildForkSeed,
-  pluginRecordOf,
 } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session-store'
+import { createSession, restoreSession } from '../lib/dsh-runtime.mjs'
 import type { Session as DshSession } from '@deepseek-ai/dsh-session'
 import { TUI_CARD_RECORD_TYPE, asTuiCardRecord } from '../../src/cards.js'
 import { appendTuiCard } from '../../src/cards-dsh.js'
@@ -31,7 +30,7 @@ function readCards(session: DshSession) {
   })
 }
 
-const source = Session.create(SessionId('custom-card-source'))
+const source = createSession(SessionId('custom-card-source'))
 const firstInput = {
   version: 1,
   type: 'acme/report',
@@ -66,12 +65,12 @@ assert.deepEqual(readCards(source).map(({ seq, card }) => ({ seq, data: card.dat
 assert.deepEqual(source.deriveMessages(), [])
 assert.ok(source.snapshotEvents().every(event => source.deriveEventMessage(event) === null))
 
-const restored = Session.fromRestore(
+const restored = restoreSession(
   source.id,
   structuredClone(source.snapshotEvents()),
   structuredClone(source.header),
   source.inheritedEventCount,
-  'detached',
+  'owned',
 )
 assert.deepEqual(readCards(restored), readCards(source), 'ordinary restore retains valid owned cards')
 assert.deepEqual(restored.deriveMessages(), [])
@@ -80,17 +79,17 @@ const invalidEvents = structuredClone(source.snapshotEvents())
 const invalidData: unknown = invalidEvents[0]?.data
 assert.ok(invalidData !== null && typeof invalidData === 'object')
 Object.assign(invalidData, { version: 2 })
-const invalidRestored = Session.fromRestore(
+const invalidRestored = restoreSession(
   source.id,
   invalidEvents,
   structuredClone(source.header),
   source.inheritedEventCount,
-  'detached',
+  'owned',
 )
 assert.deepEqual(readCards(invalidRestored).map(({ seq }) => seq), [1], 'restored payloads require owner validation')
 
 const forkEvents = buildForkSeed(source.snapshotEvents(), SessionSeq(firstSeq))
-const fork = Session.create(
+const fork = createSession(
   SessionId('custom-card-fork'),
   forkEvents,
   { ...source.header, id: SessionId('custom-card-fork'), parentSession: source.id, isSeeded: true },
@@ -134,15 +133,22 @@ const legacy = spawnSync(process.execPath, ['--input-type=module', '-e', `
   import assert from 'node:assert/strict'
   import { registerHooks } from 'node:module'
   const sessionUrl = import.meta.resolve('@deepseek-ai/dsh-session')
+  const storeUrl = import.meta.resolve('@deepseek-ai/dsh-session-store')
   const sessionApi = await import(sessionUrl)
-  // The pinned 0.1.5-alpha.2 source exports neither plugin-record helper.
-  // Keep all other exports so only that observed ABI difference is tested.
-  const exports = Object.keys(sessionApi).filter(name => !['appendPluginRecord', 'pluginRecordOf'].includes(name))
-    .map(name => 'export { ' + name + ' } from ' + JSON.stringify(sessionUrl)).join(';')
-  const legacyUrl = 'data:text/javascript,' + encodeURIComponent(exports)
+  const storeApi = await import(storeUrl)
+  // Simulate a legacy host with neither plugin-record helper in dsh-session or dsh-session-store.
+  const strip = (url, mod) => 'data:text/javascript,' + encodeURIComponent(
+    Object.keys(mod).filter(name => !['appendPluginRecord', 'pluginRecordOf'].includes(name))
+      .map(name => name === 'default'
+        ? 'export { default } from ' + JSON.stringify(url)
+        : 'export { ' + name + ' } from ' + JSON.stringify(url)).join(';'),
+  )
+  const legacySessionUrl = strip(sessionUrl, sessionApi)
+  const legacyStoreUrl = strip(storeUrl, storeApi)
   registerHooks({ resolve(specifier, context, next) {
-    if (specifier === '@deepseek-ai/dsh-session' && context.parentURL?.startsWith(${JSON.stringify(library)})) {
-      return { url: legacyUrl, shortCircuit: true }
+    if (context.parentURL?.startsWith(${JSON.stringify(library)})) {
+      if (specifier === '@deepseek-ai/dsh-session') return { url: legacySessionUrl, shortCircuit: true }
+      if (specifier === '@deepseek-ai/dsh-session-store') return { url: legacyStoreUrl, shortCircuit: true }
     }
     return next(specifier, context)
   } })

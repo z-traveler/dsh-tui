@@ -13,7 +13,15 @@ function hasPluginRecordReader(value: unknown): value is PluginRecordReader {
     && 'pluginRecordOf' in value && typeof value.pluginRecordOf === 'function'
 }
 
+// 0.2.2 exports `pluginRecordOf` from `dsh-session`; 0.2.3+ / 0.4.x moved it to `dsh-session-store`.
+const recordReader: PluginRecordReader | undefined = hasPluginRecordReader(sessionApi)
+  ? sessionApi
+  : await import('@deepseek-ai/dsh-session-store').then(
+    mod => (hasPluginRecordReader(mod) ? mod : undefined),
+    () => undefined,
+  )
+
 /** Legacy hosts have no plugin-record API; never decode a private envelope ourselves. */
 export function pluginRecordOf(event: SessionEvent): PluginRecord | undefined {
-  return hasPluginRecordReader(sessionApi) ? sessionApi.pluginRecordOf(event) : undefined
+  return recordReader === undefined ? undefined : recordReader.pluginRecordOf(event)
 }

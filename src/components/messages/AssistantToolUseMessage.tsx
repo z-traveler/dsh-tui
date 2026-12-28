@@ -1440,16 +1440,7 @@ export function AssistantToolUseMessage({
               : undefined
             return (
               <React.Fragment key={index}>
-                <Box
-                  flexDirection="row"
-                  backgroundColor={
-                    line.tone === 'add'
-                      ? diffBody.addedLine
-                      : line.tone === 'del'
-                        ? diffBody.removedLine
-                        : diffBody.background
-                  }
-                >
+                <Box flexDirection="row" backgroundColor={diffBody.background}>
                   <Box width={3} flexShrink={0}>
                     <Text
                       color={

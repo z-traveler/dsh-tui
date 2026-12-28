@@ -3,8 +3,10 @@
 import '../lib/default-lang-zh.mjs'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
-import Sessions, { appendPluginRecord, pluginRecordOf, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import Projections from '@deepseek-ai/dsh-session-projection'
+import { createSession, sessionLayer } from '../lib/dsh-runtime.mjs'
 import { z } from 'zod'
 import { createFastModeStatus, publishFastModelSelection } from '../../src/dsh-adapter/channel/fast-mode.js'
 import { createChannelOwner } from '../../src/dsh-adapter/channel/owner.js'
@@ -32,7 +34,7 @@ const state: Pick<ChannelState, 'fastMode' | 'fastModeSnapshot' | 'emit' | 'noti
   emit: () => { changes++ }, notify: text => { notices.push(text) },
 }
 try {
-  await ctx.plugin(Sessions)
+  for (const layer of sessionLayer()) await ctx.plugin(layer)
   await ctx.plugin(Projections)
   const release = ctx.sessionProjections.register({
     key: 'piAiFast', stateSchema: schema, stateVersion: 1, init: () => initial,
@@ -42,8 +44,14 @@ try {
     },
     wire: { viewSchema: schema, view: state => state },
   })
-  const one = ctx.sessions.create(SessionId('one'))
-  const two = ctx.sessions.create(SessionId('two'))
+  const sessionData = (ctx as unknown as { get(name: string): object | undefined }).get('sessionData')
+  const one = createSession(SessionId('one'), undefined, undefined, undefined, sessionData)
+  const two = createSession(SessionId('two'), undefined, undefined, undefined, sessionData)
+  const leaveOne = ctx.sessions.enter(one)
+  const leaveTwo = ctx.sessions.enter(two)
+  ctx.sessions.announce(one)
+  ctx.sessions.announce(two)
+  ctx.effect(() => () => { leaveOne(); leaveTwo() })
   const adapter = createFastModeStatus(ctx, state, owner)
   await ctx.fiber.await()
   // The TUI plugin's own activation does not inject this optional service, and
